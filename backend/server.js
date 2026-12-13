@@ -14,7 +14,15 @@ const app = express();
 const configuredOrigins = process.env.CLIENT_URL?.split(',').map(origin => origin.trim()) || [];
 const allowedOrigins = new Set(configuredOrigins);
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      imgSrc: ["'self'", 'data:', 'https://images.unsplash.com', 'https://upload.wikimedia.org'],
+      connectSrc: ["'self'", 'https://en.wikipedia.org'],
+    },
+  },
+}));
 app.use(compression());
 app.use(cors({
   origin: (origin, callback) => {
