@@ -1,25 +1,35 @@
-import nodemailer from 'nodemailer';
+const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
 
-function createTitanTransport() {
-  const user = process.env.TITAN_EMAIL_USER;
-  const pass = process.env.TITAN_EMAIL_PASSWORD;
-  if (!user || !pass) return null;
-  return nodemailer.createTransport({
-    host: process.env.TITAN_SMTP_HOST || 'smtpout.secureserver.net',
-    port: Number(process.env.TITAN_SMTP_PORT || 465),
-    secure: true,
-    auth: { user, pass },
-    connectionTimeout: 8000,
-    greetingTimeout: 8000,
-    socketTimeout: 8000,
-  });
+async function sendTransactionalEmail({ apiKey, from, to, subject, text, replyTo }) {
+  try {
+    const response = await fetch(RESEND_EMAILS_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: [to], subject, text, reply_to: replyTo }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      console.warn(`Resend rejected an enquiry email (HTTP ${response.status}): ${result.message || result.name || 'request rejected'}`);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.warn(`Resend enquiry email request failed (${error.name || 'network error'}).`);
+    return false;
+  }
 }
 
 export async function sendEnquiryNotifications(enquiry) {
-  const transporter = createTitanTransport();
-  if (!transporter) return { configured: false };
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return { configured: false };
 
-  const from = { name: 'MondeVisa', address: process.env.TITAN_EMAIL_USER };
+  const from = process.env.RESEND_FROM_EMAIL || 'MondeVisa <info@mondevisa.com>';
   const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info@mondevisa.com';
   const customerText = [
     `Hello ${enquiry.fullName},`,
@@ -54,18 +64,10 @@ export async function sendEnquiryNotifications(enquiry) {
     enquiry.additionalMessage || 'Not provided',
   ].join('\n');
 
-  const messages = [
-    () => transporter.sendMail({ from, to: enquiry.email, replyTo: adminEmail, subject: 'We received your MondeVisa enquiry', text: customerText }),
-    () => transporter.sendMail({ from, to: adminEmail, replyTo: enquiry.email, subject: 'New MondeVisa visa enquiry', text: adminText }),
-  ];
-  let results;
-  try {
-    results = await Promise.allSettled(messages.map((send) => Promise.resolve().then(send)));
-  } finally {
-    transporter.close();
-  }
-  results.forEach(result => {
-    if (result.status === 'rejected') console.warn('A Titan enquiry notification email could not be delivered.');
-  });
-  return { configured: true, customerSent: results[0].status === 'fulfilled', adminSent: results[1].status === 'fulfilled' };
+  const [customerSent, adminSent] = await Promise.all([
+    sendTransactionalEmail({ apiKey, from, to: enquiry.email, subject: 'We received your MondeVisa enquiry', text: customerText, replyTo: adminEmail }),
+    sendTransactionalEmail({ apiKey, from, to: adminEmail, subject: 'New MondeVisa visa enquiry', text: adminText, replyTo: enquiry.email }),
+  ]);
+
+  return { configured: true, customerSent, adminSent };
 }

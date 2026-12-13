@@ -72,9 +72,9 @@ In MongoDB Atlas, create a project and cluster, add a database user, and authori
 ## Privacy, terms, and enquiry emails
 
 - Public policy pages are available at `/privacy-policy` and `/terms`; the footer links to both. New account registration requires a checkbox acknowledgement and stores the policy version and acceptance timestamp.
-- Enquiry acknowledgements to customers and new-enquiry alerts to `info@mondevisa.com` use the Titan mailbox over GoDaddy SMTP. Set `TITAN_EMAIL_USER` and `TITAN_EMAIL_PASSWORD` in the Render service's Environment settings. The configured Titan SMTP host is `smtpout.secureserver.net` with SSL on port `465`; `ADMIN_NOTIFICATION_EMAIL` can be changed if alerts should go elsewhere.
-- Use the mailbox password for `info@mondevisa.com`, not the GoDaddy account password. Do not change DNS records for this SMTP connection; keep the existing Titan email records as they are.
-- Until the Titan mailbox user and password are configured in Render, enquiries will still be saved, but notification emails will not be sent.
+- Enquiry acknowledgements to customers and new-enquiry alerts to `info@mondevisa.com` use the Resend email API over HTTPS, which works with Render's Free web service. Set `RESEND_API_KEY` in Render's Environment settings, and use a sender address on a domain verified in Resend via `RESEND_FROM_EMAIL`.
+- Titan remains the mailbox for receiving mail at `info@mondevisa.com`; it is not used for outbound website notifications because Render Free blocks SMTP ports. Keep Titan's MX records in GoDaddy. Follow Resend's current DNS instructions to verify the sending domain; if its SPF instruction conflicts with the existing SPF TXT record, merge the SPF mechanisms into one record rather than adding a second SPF record.
+- Until the Resend API key and sender domain are configured, enquiries will still be saved, but notification emails will not be sent.
 
 ## Features
 
