@@ -100,3 +100,23 @@
 .legal-content a,.legal-contact a{color:#3d776e;text-decoration:underline;text-underline-offset:2px}
 .legal-contact{margin:28px 0 0;padding-top:17px;border-top:1px solid #e9efeb;color:#687d80;font-size:10px;line-height:1.7}
 @media(max-width:760px){.legal-page{padding:24px 0 45px}.legal-container{padding:24px 20px}.legal-back{margin-bottom:22px}.legal-content{font-size:11px}.legal-content h2{font-size:14px}}
+.dash-top-actions,.admin-top-actions{display:flex;align-items:center;gap:12px}
+.admin-top-actions{gap:16px}
+.portal-site-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 10px;border:1px solid #dce8e2;border-radius:4px;color:#48766e;background:#fff;font-size:10px;font-weight:600;white-space:nowrap}
+.portal-site-link:hover{background:#eff5f1;color:#2f665f}
+.dash-home-mobile,.admin-home-mobile{display:none}
+@media(max-width:760px){
+  .admin-top-actions{display:none}
+  .dash-top-actions{gap:8px}
+  .dash-top-actions .portal-site-link{display:none}
+  .dash-home-mobile,.admin-home-mobile{display:flex;width:auto;white-space:nowrap;flex:0 0 auto}
+  .dash-side .dash-home-mobile{padding:9px;font-size:9px}
+  .admin-side .admin-home-mobile{padding:9px;font-size:9px}
+}
+@media(max-width:380px){
+  .portal-site-link{gap:4px;padding-left:6px;padding-right:6px}
+  .dash-top-actions{gap:6px}
+  .dash-top-actions .portal-site-link{font-size:8px}
+  .dash-home-mobile{padding:8px!important}
+  .admin-side .admin-home-mobile{padding:8px}
+}
