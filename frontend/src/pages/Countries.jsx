@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Globe2, Search, ShieldCheck } from
 import api from '../services/api';
 import { destinations as localDestinations } from '../data/destinations';
 import { getCountryHighlight } from '../data/countryHighlights';
+import Seo from '../components/Seo';
+import { getCountrySeo, getStaticSeo } from '../../../shared/seo.js';
 
 const placeImageCache = new Map();
 const normalizeTitle = title => title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -57,6 +59,7 @@ function PlaceImage({place, countryName, image}) {
 }
 
 export function Countries() {
+  const seo = getStaticSeo('/countries');
   const [data, setData] = useState(localDestinations);
   const [search, setSearch] = useState('');
   const [region, setRegion] = useState('All destinations');
@@ -82,6 +85,7 @@ export function Countries() {
   );
 
   return <>
+    <Seo {...seo}/>
     <div className="page-banner"><div className="container">
       <div className="eyebrow"><span/> YOUR NEXT DESTINATION</div>
       <h1>A world of <em>possibility.</em></h1>
@@ -119,6 +123,7 @@ export function CountryDetail() {
   }, [id, fallback]);
 
   const highlights = country ? getCountryHighlight(country) : [];
+  const seo = country ? getCountrySeo(country, `/countries/${encodeURIComponent(country._id || country.countryCode)}`) : null;
 
   useEffect(() => {
     if (!country) return undefined;
@@ -134,6 +139,7 @@ export function CountryDetail() {
   if (!country) return <div className="load-state"><span className="spinner"/></div>;
 
   return <>
+    {seo && <Seo {...seo}/>}
     <div className="detail-hero" style={{ backgroundImage: `linear-gradient(90deg,rgba(11,36,53,.76),rgba(11,36,53,.1)),url(${country.image})` }}>
       <div className="container detail-hero-inner"><Link to="/countries" className="detail-back"><ArrowLeft size={16}/> All destinations</Link><span className="detail-flag">{country.flag} &nbsp; {country.region}</span><h1>{country.countryName}</h1><p>{country.description}</p></div>
     </div>

@@ -5,6 +5,8 @@ import {
   Building2, UsersRound, Check, Globe2, ShieldCheck, FileCheck2,
   HeartHandshake, Star,
 } from 'lucide-react';
+import Seo from '../components/Seo';
+import { getStaticSeo } from '../../../shared/seo.js';
 
 const images = [
   'photo-1467269204594-9661b134dd2b',
@@ -42,7 +44,9 @@ const visaTypes = [
 ];
 
 export default function Home() {
+  const seo = getStaticSeo('/');
   return <>
+    <Seo {...seo}/>
     <section className="hero">
       <div className="hero-image"/><div className="hero-shade"/>
       <div className="container hero-content">

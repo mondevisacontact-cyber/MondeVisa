@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Brand from '../components/Brand';
+import Seo from '../components/Seo';
+import { getStaticSeo } from '../../../shared/seo.js';
 
 export default function Auth({ signup = false }) {
   const { login, register } = useAuth();
@@ -34,6 +36,7 @@ export default function Auth({ signup = false }) {
   }
 
   return <div className="auth-page">
+    <Seo {...getStaticSeo(signup ? '/signup' : '/login')}/>
     <div className="auth-photo">
       <div className="auth-bg"/><div className="auth-scrim"/>
       <div className="auth-brand"><Brand light/></div>

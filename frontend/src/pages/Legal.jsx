@@ -1,10 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Seo from '../components/Seo';
+import { getStaticSeo } from '../../../shared/seo.js';
 
 const effectiveDate = '14 December 2026';
 
-function LegalPage({ eyebrow, title, children }) {
+function LegalPage({ eyebrow, title, path, children }) {
   return <section className="legal-page"><div className="container legal-container">
+    <Seo {...getStaticSeo(path)}/>
     <Link className="legal-back" to="/">← Back to MondeVisa</Link>
     <div className="eyebrow"><span/> {eyebrow}</div>
     <h1>{title}</h1>
@@ -15,7 +18,7 @@ function LegalPage({ eyebrow, title, children }) {
 }
 
 export function PrivacyPolicy() {
-  return <LegalPage eyebrow="YOUR INFORMATION" title="Privacy Policy">
+  return <LegalPage eyebrow="YOUR INFORMATION" title="Privacy Policy" path="/privacy-policy">
     <p>This policy explains how MondeVisa handles information when you visit <a href="https://mondevisa.com">mondevisa.com</a>, create an account, or send a visa enquiry.</p>
     <h2>Information we collect</h2>
     <ul>
@@ -41,7 +44,7 @@ export function PrivacyPolicy() {
 }
 
 export function TermsConditions() {
-  return <LegalPage eyebrow="USING OUR SERVICE" title="Terms & Conditions">
+  return <LegalPage eyebrow="USING OUR SERVICE" title="Terms & Conditions" path="/terms">
     <p>These terms apply when you use the MondeVisa website, create an account, or send us an enquiry. By creating an account, you agree to these terms and acknowledge the <Link to="/privacy-policy">Privacy Policy</Link>.</p>
     <h2>What MondeVisa provides</h2>
     <p>MondeVisa provides visa application guidance and document support through the website and follow-up conversations. The site is not an embassy, consulate, immigration authority, or government service. Website information is general guidance and may not reflect every rule or change for your individual case.</p>

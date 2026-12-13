@@ -4,11 +4,14 @@ import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import mongoose from 'mongoose';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import connectDB from './config/db.js';
 import routes from './routes/index.js';
 import { notFound, errorHandler } from './middleware/errors.js';
+import { buildSitemapXml, getPageSeo } from './services/seo.js';
+import { renderSeoTags } from '../shared/seo.js';
 
 const app = express();
 const configuredOrigins = process.env.CLIENT_URL?.split(',').map(origin => origin.trim()) || [];
@@ -44,6 +47,15 @@ app.get('/api/health', (req, res) => res.json({
   database: mongoose.connection.readyState === 1 ? 'connected' : 'disabled',
 }));
 
+app.get('/sitemap.xml', async (req, res, next) => {
+  try {
+    const xml = await buildSitemapXml();
+    res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(xml);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Let the frontend and health endpoint run without Atlas. Database-backed API
 // routes fail quickly with a clear response instead of hanging on Mongoose.
 app.use('/api', (req, res, next) => {
@@ -53,9 +65,23 @@ app.use('/api', (req, res, next) => {
 app.use('/api', routes);
 const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../frontend/dist');
 app.use(express.static(frontendDist));
-app.get('*', (req, res, next) => {
+app.get('*', async (req, res, next) => {
   if (req.path.startsWith('/api')) return next();
-  res.sendFile(path.join(frontendDist, 'index.html'), error => error && next(error));
+  try {
+    const [indexHtml, seo] = await Promise.all([
+      readFile(path.join(frontendDist, 'index.html'), 'utf8'),
+      getPageSeo(req.path),
+    ]);
+    const headTags = renderSeoTags(seo);
+    const html = indexHtml.replace(
+      /<!-- MONDEVISA_SEO_START -->[\s\S]*?<!-- MONDEVISA_SEO_END -->/,
+      () => `<!-- MONDEVISA_SEO_START -->${headTags}<!-- MONDEVISA_SEO_END -->`,
+    );
+    if (seo.noindex) res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.type('html').send(html);
+  } catch (error) {
+    next(error);
+  }
 });
 app.use(notFound);
 app.use(errorHandler);
