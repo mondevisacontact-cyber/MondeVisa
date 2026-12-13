@@ -17,7 +17,7 @@ const allowedOrigins = new Set(configuredOrigins);
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
-      imgSrc: ["'self'", 'data:', 'https://images.unsplash.com', 'https://upload.wikimedia.org'],
+      imgSrc: ["'self'", 'data:', 'https://images.unsplash.com', 'https://upload.wikimedia.org', 'https://thumb.wikimedia.org'],
       connectSrc: ["'self'", 'https://en.wikipedia.org'],
     },
   },

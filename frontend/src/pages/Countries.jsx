@@ -5,22 +5,55 @@ import api from '../services/api';
 import { destinations as localDestinations } from '../data/destinations';
 import { getCountryHighlight } from '../data/countryHighlights';
 
-function PlaceImage({place, countryName}) {
-  const [image, setImage] = useState('');
-  useEffect(() => {
-    let active = true;
-    const query = encodeURIComponent(`"${place.name}" ${countryName}`);
-    fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${query}&gsrnamespace=0&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*`)
-      .then(response => response.json())
-      .then(data => {
-        const pages = Object.values(data.query?.pages || {});
-        if (active) setImage(pages.find(page => page.thumbnail?.source)?.thumbnail.source || '');
-      })
-      .catch(() => { if (active) setImage(''); });
-    return () => { active = false; };
-  }, [place.name, countryName]);
-  if (!image) return <div className="place-photo-loading" role="img" aria-label={`Photo of ${place.name}`}>Finding {place.name} photo…</div>;
-  return <img src={image} alt={`${place.name}, ${countryName}`} loading="lazy" onError={() => setImage('')}/>;
+const placeImageCache = new Map();
+const normalizeTitle = title => title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+async function getPlaceImages(places, countryName, countryCode, signal, onImages) {
+  const cached = placeImageCache.get(countryCode);
+  if (cached) return cached;
+  const titles = places.map(place => place.wikiTitle || place.name);
+  const params = new URLSearchParams({
+    action: 'query', titles: titles.join('|'), prop: 'pageimages', redirects: '1',
+    piprop: 'thumbnail', pithumbsize: '900', format: 'json', origin: '*',
+  });
+  const response = await fetch(`https://en.wikipedia.org/w/api.php?${params}`, { signal });
+  if (!response.ok) throw new Error('Place photos could not be loaded');
+  const data = await response.json();
+  const pages = Object.values(data.query?.pages || {});
+  const pagesByTitle = new Map(pages.map(page => [normalizeTitle(page.title), page]));
+  const aliases = new Map();
+  [...(data.query?.normalized || []), ...(data.query?.redirects || [])].forEach(({ from, to }) => {
+    aliases.set(normalizeTitle(from), normalizeTitle(to));
+  });
+  const result = Object.fromEntries(places.map((place, index) => {
+    let title = normalizeTitle(titles[index]);
+    const seen = new Set();
+    while (aliases.has(title) && !seen.has(title)) { seen.add(title); title = aliases.get(title); }
+    return [place.name, pagesByTitle.get(title)?.thumbnail?.source || ''];
+  }));
+  onImages?.({ ...result });
+  placeImageCache.set(countryCode, result);
+
+  // Search only names that did not resolve exactly, so their cards can still get a matching photo.
+  await Promise.all(places.filter(place => !result[place.name]).map(async place => {
+    try {
+      const query = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: `"${place.name}" ${countryName}`, gsrnamespace: '0', gsrlimit: '5', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '900', format: 'json', origin: '*' });
+      const fallbackResponse = await fetch(`https://en.wikipedia.org/w/api.php?${query}`, { signal });
+      if (!fallbackResponse.ok) return;
+      const fallbackData = await fallbackResponse.json();
+      const page = Object.values(fallbackData.query?.pages || {}).find(item => item.thumbnail?.source);
+      if (page) result[place.name] = page.thumbnail.source;
+    } catch { /* Keep the other place photos available if one lookup fails. */ }
+  }));
+  placeImageCache.set(countryCode, result);
+  return result;
+}
+
+function PlaceImage({place, countryName, image}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [image]);
+  if (!image || failed) return <div className="place-photo-loading" role="img" aria-label={`Photo unavailable for ${place.name}`}>Photo unavailable</div>;
+  return <img src={image} alt={`${place.name}, ${countryName}`} loading="lazy" decoding="async" onError={() => setFailed(true)}/>;
 }
 
 export function Countries() {
@@ -71,6 +104,7 @@ export function CountryDetail() {
   const fallback = localDestinations.find(country => country.countryCode.toLowerCase() === id?.toLowerCase());
   const [country, setCountry] = useState(fallback || null);
   const [error, setError] = useState('');
+  const [placeImages, setPlaceImages] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -84,9 +118,20 @@ export function CountryDetail() {
     return () => { active = false; };
   }, [id, fallback]);
 
+  const highlights = country ? getCountryHighlight(country) : [];
+
+  useEffect(() => {
+    if (!country) return undefined;
+    const controller = new AbortController();
+    setPlaceImages(placeImageCache.get(country.countryCode) || {});
+    getPlaceImages(highlights, country.countryName, country.countryCode, controller.signal, setPlaceImages)
+      .then(setPlaceImages)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [country?.countryCode, country?.countryName]);
+
   if (error) return <div className="container detail-error">{error}<p><Link to="/countries">Back to destinations</Link></p></div>;
   if (!country) return <div className="load-state"><span className="spinner"/></div>;
-  const highlights = getCountryHighlight(country);
 
   return <>
     <div className="detail-hero" style={{ backgroundImage: `linear-gradient(90deg,rgba(11,36,53,.76),rgba(11,36,53,.1)),url(${country.image})` }}>
@@ -95,7 +140,7 @@ export function CountryDetail() {
     <section className="detail-places">
       <div className="container">
         <div className="detail-places-heading"><div className="eyebrow"><span/> PLACES TO ADD TO YOUR LIST</div><h2>Famous in <em>{country.countryName}.</em></h2><p>Landmarks and experiences worth discovering.</p></div>
-        <div className="places-grid">{highlights.map((place, index) => <article className="place-card" key={place.name}><div className="place-card-image"><PlaceImage place={place} countryName={country.countryName}/><span>{String(index + 1).padStart(2, '0')}</span></div><div className="place-card-copy"><small>{country.flag} &nbsp; {place.kind}</small><h3>{place.name}</h3><p>{place.description}</p></div></article>)}</div>
+        <div className="places-grid">{highlights.map((place, index) => <article className="place-card" key={place.name}><div className="place-card-image"><PlaceImage place={place} countryName={country.countryName} image={placeImages[place.name]}/><span>{String(index + 1).padStart(2, '0')}</span></div><div className="place-card-copy"><small>{country.flag} &nbsp; {place.kind}</small><h3>{place.name}</h3><p>{place.description}</p></div></article>)}</div>
       </div>
     </section>
     <section className="container detail-body"><div className="detail-main"><div className="eyebrow"><span/> A PLACE TO BEGIN</div><h2>Get to know <em>{country.countryName}.</em></h2><p>{country.overview || country.description} Every visa journey is personal. The right pathway depends on the reason for travel, your circumstances and current official guidance.</p><div className="detail-disclaimer"><ShieldCheck/><p>Visa eligibility and requirements depend on current immigration rules and your individual profile. No visa outcome is guaranteed.</p></div></div>
