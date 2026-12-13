@@ -69,6 +69,13 @@ You can start the frontend and API without configuring Atlas by running `npm run
 
 In MongoDB Atlas, create a project and cluster, add a database user, and authorize the development machine's IP. Copy the Atlas Node.js connection URI into `backend/.env` as `MONGODB_URI=...`; replace its username and password placeholders. If the password contains reserved URL characters, URL-encode it. Do not commit database credentials or JWT secrets. Production deployments should configure a restricted network allowlist, HTTPS, a strong secret, and an exact frontend origin.
 
+## Public-page prerendering
+
+- `npm run build --prefix frontend` builds the Vite assets and prerenders the homepage, country listing, active MongoDB country pages, Privacy Policy, and Terms. The build requires the existing `MONGODB_URI` and fails if it cannot connect or finds no active countries. It reads public Country fields only; connection strings are not written to generated HTML or bundles.
+- On Render, `MONGODB_URI` must be present in the web service environment during the build. The Atlas database user needs read access to the Country collection, and Atlas Network Access must allow the outbound IP ranges shown for the Render service. A blocked connection stops deployment rather than publishing an incomplete prerender set.
+- To refresh generated pages after an admin country add, edit, or delete, configure `MONDEVISA_DEPLOY_HOOK_URL` in Render’s server Environment settings with the service’s secret Deploy Hook URL. It is optional and must never be added to frontend variables or source control. Country CRUD remains successful if the hook is missing or fails; in that case, use Render **Manual Deploy → Deploy latest commit** to regenerate the pages and sitemap from current MongoDB records.
+- Private login, signup, dashboard, and admin routes are not prerendered. They continue to use the browser renderer and existing authentication guards.
+
 ## Privacy, terms, and enquiry emails
 
 - Public policy pages are available at `/privacy-policy` and `/terms`; the footer links to both. New account registration requires a checkbox acknowledgement and stores the policy version and acceptance timestamp.

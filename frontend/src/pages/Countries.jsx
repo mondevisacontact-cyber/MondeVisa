@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Globe2, Search, ShieldCheck } from
 import api from '../services/api';
 import { destinations as localDestinations } from '../data/destinations';
 import { getCountryHighlight } from '../data/countryHighlights';
+import { getCountryEditorial } from '../../../shared/countrySeoContent.js';
 import Seo from '../components/Seo';
 import { getCountrySeo, getStaticSeo } from '../../../shared/seo.js';
 
@@ -58,9 +59,9 @@ function PlaceImage({place, countryName, image}) {
   return <img src={image} alt={`${place.name}, ${countryName}`} loading="lazy" decoding="async" onError={() => setFailed(true)}/>;
 }
 
-export function Countries() {
+export function Countries({ initialCountries }) {
   const seo = getStaticSeo('/countries');
-  const [data, setData] = useState(localDestinations);
+  const [data, setData] = useState(initialCountries || localDestinations);
   const [search, setSearch] = useState('');
   const [region, setRegion] = useState('All destinations');
 
@@ -68,9 +69,8 @@ export function Countries() {
     let active = true;
     api.get('/countries')
       .then(response => {
-        if (active && Array.isArray(response.data) && response.data.length) {
-          const byCode = new Map([...localDestinations, ...response.data].map(country => [country.countryCode, country]));
-          setData([...byCode.values()].map(country => country.countryCode === 'EG' ? { ...country, image: 'https://images.unsplash.com/photo-1570026517541-258404ea3bfc?auto=format&fit=crop&fm=jpg&q=85&w=1600' } : country));
+        if (active && Array.isArray(response.data)) {
+          setData(response.data.map(country => country.countryCode === 'EG' ? { ...country, image: 'https://images.unsplash.com/photo-1570026517541-258404ea3bfc?auto=format&fit=crop&fm=jpg&q=85&w=1600' } : country));
         }
       })
       .catch(() => {})
@@ -103,27 +103,43 @@ export function Countries() {
   </>;
 }
 
-export function CountryDetail() {
+export function CountryDetail({ initialCountry, initialCountries }) {
   const { id } = useParams();
   const fallback = localDestinations.find(country => country.countryCode.toLowerCase() === id?.toLowerCase());
-  const [country, setCountry] = useState(fallback || null);
+  const initialMatchesRoute = initialCountry && [initialCountry._id, initialCountry.countryCode].some(value => String(value).toLowerCase() === id?.toLowerCase());
+  const [country, setCountry] = useState(initialMatchesRoute ? initialCountry : fallback || null);
   const [error, setError] = useState('');
   const [placeImages, setPlaceImages] = useState({});
+  const [destinationRecords, setDestinationRecords] = useState(initialCountries || localDestinations);
+
+  useEffect(() => {
+    if (initialCountries?.length) {
+      setDestinationRecords(initialCountries);
+      return undefined;
+    }
+    let active = true;
+    api.get('/countries').then(response => {
+      if (active && Array.isArray(response.data)) setDestinationRecords(response.data);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [initialCountries]);
 
   useEffect(() => {
     let active = true;
-    setCountry(fallback || null);
+    setCountry(initialMatchesRoute ? initialCountry : fallback || null);
     setError('');
     api.get(`/countries/${id}`)
       .then(response => { if (active) setCountry(response.data.countryCode === 'EG' ? { ...response.data, image: 'https://images.unsplash.com/photo-1570026517541-258404ea3bfc?auto=format&fit=crop&fm=jpg&q=85&w=1600' } : response.data); })
       .catch(() => {
-        if (active && !fallback) setError('Destination details could not be loaded. Please try again later.');
+        if (active && !fallback && !initialMatchesRoute) setError('Destination details could not be loaded. Please try again later.');
       });
     return () => { active = false; };
-  }, [id, fallback]);
+  }, [id, fallback, initialCountry, initialMatchesRoute]);
 
   const highlights = country ? getCountryHighlight(country) : [];
+  const editorial = country ? getCountryEditorial(country) : null;
   const seo = country ? getCountrySeo(country, `/countries/${encodeURIComponent(country._id || country.countryCode)}`) : null;
+  const relatedCountries = country ? destinationRecords.filter(item => item.region === country.region && item.countryCode !== country.countryCode).slice(0, 4) : [];
 
   useEffect(() => {
     if (!country) return undefined;
@@ -149,8 +165,30 @@ export function CountryDetail() {
         <div className="places-grid">{highlights.map((place, index) => <article className="place-card" key={place.name}><div className="place-card-image"><PlaceImage place={place} countryName={country.countryName} image={placeImages[place.name]}/><span>{String(index + 1).padStart(2, '0')}</span></div><div className="place-card-copy"><small>{country.flag} &nbsp; {place.kind}</small><h3>{place.name}</h3><p>{place.description}</p></div></article>)}</div>
       </div>
     </section>
-    <section className="container detail-body"><div className="detail-main"><div className="eyebrow"><span/> A PLACE TO BEGIN</div><h2>Get to know <em>{country.countryName}.</em></h2><p>{country.overview || country.description} Every visa journey is personal. The right pathway depends on the reason for travel, your circumstances and current official guidance.</p><div className="detail-disclaimer"><ShieldCheck/><p>MondeVisa does not guarantee visa approval or influence the outcome. The final decision to issue or refuse a visa rests solely with the relevant embassy, consulate, or immigration authority.</p></div></div>
-      <aside className="check-card"><span className="check-icon">✳</span><h3>A little preparation goes a long way.</h3><p>Documents commonly needed when exploring a visa application:</p><ul>{country.generalRequirements.map(item => <li key={item}><span>✓</span>{item}</li>)}</ul><small>Requirements vary by visa type and individual case.</small><Link to="/signup" className="btn btn-ink">Ask us about {country.countryName}<ArrowUpRight size={16}/></Link></aside>
+    <section className="container detail-body"><div className="detail-main"><div className="eyebrow"><span/> A PLACE TO BEGIN</div><h2>Get to know <em>{country.countryName}.</em></h2><p>Explore the destination highlights below, then check country-specific visa information with the official immigration or consular authority before you make an application.</p><div className="detail-disclaimer"><ShieldCheck/><p>MondeVisa does not guarantee visa approval or influence the outcome. The final decision to issue or refuse a visa rests solely with the relevant embassy, consulate, or immigration authority.</p></div></div>
+      <aside className="check-card"><span className="check-icon">✳</span><h3>Start with the details that shape your plans.</h3><p>For an initial enquiry, it helps to know:</p><ul><li><span>✓</span>Your passport nationality and current residence</li><li><span>✓</span>Your reason for travelling</li><li><span>✓</span>Your approximate travel dates and intended stay</li><li><span>✓</span>Any relevant personal circumstances</li></ul><small>This is a planning checklist, not an official document requirement or eligibility test.</small><Link to="/signup" className="btn btn-ink">Ask us about {country.countryName}<ArrowUpRight size={16}/></Link></aside>
+    </section>
+    <section className="container country-guide" aria-labelledby="country-guide-heading">
+      <div className="country-guide-copy">
+        <div className="eyebrow"><span/> TRAVEL & VISA ORIENTATION</div>
+        <h2 id="country-guide-heading">Planning for <em>{country.countryName}.</em></h2>
+        <p>{editorial?.overview || country.description}</p>
+        <h3>Visa information and application guidance</h3>
+        <p>Visa rules depend on passport nationality, where an application is made, the purpose of travel and the intended stay. Use the official authority below to check the current process, applicable category and any required evidence before applying. MondeVisa can discuss your plans, but does not decide eligibility or submit an official determination.</p>
+        <h3>Eligibility overview</h3>
+        <p>There is no single eligibility answer for every traveller to {country.countryName}. Your nationality, residence, travel purpose and individual circumstances can affect which official rules apply. Only the responsible government authority can assess an application; this guide does not determine eligibility.</p>
+        <p className="country-official-source"><strong>Official source:</strong> {editorial?.source ? <a href={editorial.source} target="_blank" rel="noopener noreferrer">{editorial.authority} <ArrowUpRight size={14}/></a> : <>Check the responsible government immigration or foreign affairs website, or the embassy/consulate responsible for your place of residence.</>}</p>
+      </div>
+      <aside className="country-enquiry-types">
+        <h3>What would you like to discuss?</h3>
+        <p>These are general MondeVisa enquiry topics, not a list of official visa types or a statement that a category is available in {country.countryName}.</p>
+        <div className="enquiry-chips">{['Tourism / visiting', 'Study', 'Work', 'Business', 'Family', 'Other purpose'].map(label => <span key={label}>{label}</span>)}</div>
+        <Link to="/#services" className="country-text-link">Explore our guidance areas <ArrowRight size={15}/></Link>
+      </aside>
+      <div className="country-related">
+        <h3>Explore more destinations</h3>
+        <div>{relatedCountries.map(item => <Link key={item.countryCode} to={`/countries/${item._id || item.countryCode}`}>{item.flag} {item.countryName} <ArrowUpRight size={13}/></Link>)}</div>
+      </div>
     </section>
   </>;
 }

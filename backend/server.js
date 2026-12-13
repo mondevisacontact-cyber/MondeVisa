@@ -49,7 +49,13 @@ app.get('/api/health', (req, res) => res.json({
 
 app.get('/sitemap.xml', async (req, res, next) => {
   try {
-    const xml = await buildSitemapXml();
+    let xml;
+    try {
+      xml = await readFile(path.join(frontendDist, 'sitemap.xml'), 'utf8');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      xml = await buildSitemapXml();
+    }
     res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(xml);
   } catch (error) {
     next(error);
@@ -64,6 +70,28 @@ app.use('/api', (req, res, next) => {
 });
 app.use('/api', routes);
 const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../frontend/dist');
+let prerenderManifest = {};
+try {
+  prerenderManifest = JSON.parse(await readFile(path.join(frontendDist, 'prerender-manifest.json'), 'utf8'));
+} catch {
+  // Local API-only development and older builds continue to use the SPA fallback.
+}
+
+async function servePrerendered(req, res, next) {
+  const relativePath = prerenderManifest[req.path];
+  if (!relativePath) return next();
+  const pagePath = path.resolve(frontendDist, relativePath);
+  const prerenderRoot = path.resolve(frontendDist, 'prerendered') + path.sep;
+  if (!pagePath.startsWith(prerenderRoot)) return next();
+  try {
+    const html = await readFile(pagePath, 'utf8');
+    return res.type('html').set('Cache-Control', 'public, max-age=300').send(html);
+  } catch (error) {
+    if (error.code === 'ENOENT') return next();
+    return next(error);
+  }
+}
+app.get(['/', '/countries', '/countries/:id', '/privacy-policy', '/terms'], servePrerendered);
 app.use(express.static(frontendDist));
 app.get('*', async (req, res, next) => {
   if (req.path.startsWith('/api')) return next();

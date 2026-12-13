@@ -1,5 +1,6 @@
 export const SITE_URL = 'https://mondevisa.com';
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/mondevisa-logo.png`;
+import { getCountryEditorial } from './countrySeoContent.js';
 
 const organizationSchema = {
   '@context': 'https://schema.org',
@@ -14,17 +15,33 @@ const organizationSchema = {
 const websiteSchema = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
+  '@id': `${SITE_URL}/#website`,
   name: 'MondeVisa',
   url: `${SITE_URL}/`,
   publisher: { '@id': `${SITE_URL}/#organization` },
 };
 
-const homeStructuredData = [organizationSchema, websiteSchema];
+function staticWebPageSchema(title, description, path) {
+  const url = absoluteUrl(path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
+    name: title,
+    description,
+    url,
+    isPartOf: { '@id': `${SITE_URL}/#website` },
+  };
+}
+
+const homeTitle = 'Visa Guidance & Application Support | MondeVisa';
+const homeDescription = 'Explore visa destinations and get personal guidance for travel, study, work, and other visa journeys with MondeVisa.';
+const homeStructuredData = [organizationSchema, websiteSchema, staticWebPageSchema(homeTitle, homeDescription, '/')];
 
 const fixedPages = {
   '/': {
-    title: 'Visa Guidance & Application Support | MondeVisa',
-    description: 'Explore visa destinations and get personal guidance for travel, study, work, and other visa journeys with MondeVisa.',
+    title: homeTitle,
+    description: homeDescription,
     path: '/',
     structuredData: homeStructuredData,
   },
@@ -32,16 +49,19 @@ const fixedPages = {
     title: 'Visa Destinations & Country Guides | MondeVisa',
     description: 'Explore destinations around the world and learn about places, travel plans, and visa guidance with MondeVisa.',
     path: '/countries',
+    structuredData: [staticWebPageSchema('Visa Destinations & Country Guides | MondeVisa', 'Explore destinations around the world and learn about places, travel plans, and visa guidance with MondeVisa.', '/countries')],
   },
   '/privacy-policy': {
     title: 'Privacy Policy | MondeVisa',
     description: 'Read how MondeVisa collects, uses, stores, and protects account and visa enquiry information.',
     path: '/privacy-policy',
+    structuredData: [staticWebPageSchema('Privacy Policy | MondeVisa', 'Read how MondeVisa collects, uses, stores, and protects account and visa enquiry information.', '/privacy-policy')],
   },
   '/terms': {
     title: 'Terms & Conditions | MondeVisa',
     description: 'Review the terms for using MondeVisa visa guidance, destination information, accounts, and enquiry services.',
     path: '/terms',
+    structuredData: [staticWebPageSchema('Terms & Conditions | MondeVisa', 'Review the terms for using MondeVisa visa guidance, destination information, accounts, and enquiry services.', '/terms')],
   },
   '/login': {
     title: 'Log In | MondeVisa',
@@ -84,25 +104,34 @@ export function getStaticSeo(pathname) {
 
 export function getCountrySeo(country, canonicalPath) {
   const name = country.countryName || 'Destination';
-  const summary = country.overview || country.description || `Explore destination information and visa guidance for ${name}.`;
-  const description = `Explore ${name}, discover notable places, and get personal visa guidance for your travel plans with MondeVisa. ${summary}`
-    .replace(/\s+/g, ' ')
-    .slice(0, 160)
-    .trim();
+  const editorial = getCountryEditorial(country);
+  const description = editorial?.description || `Explore travel highlights in ${name} and check current entry information through the relevant official immigration authority.`;
   const path = canonicalPath || `/countries/${encodeURIComponent(country._id || country.countryCode)}`;
   const url = absoluteUrl(path);
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
-      { '@type': 'ListItem', position: 2, name: 'Destinations', item: absoluteUrl('/countries') },
-      { '@type': 'ListItem', position: 3, name, item: url },
-    ],
-  };
+  const structuredData = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      '@id': `${url}#webpage`,
+      name: `${name} travel and visa guidance | MondeVisa`,
+      description,
+      url,
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+      about: { '@type': 'Country', name },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+        { '@type': 'ListItem', position: 2, name: 'Destinations', item: absoluteUrl('/countries') },
+        { '@type': 'ListItem', position: 3, name, item: url },
+      ],
+    },
+  ];
 
   return {
-    title: `${name} Visa Guidance & Travel Information | MondeVisa`,
+    title: `${editorial?.title || `${name} travel and visa guidance`} | MondeVisa`,
     description,
     path,
     structuredData,

@@ -7,6 +7,7 @@ import {
   getCountrySeo,
   getStaticSeo,
 } from '../../shared/seo.js';
+import { loadActivePublicCountries } from './publicCountries.js';
 
 function normalizePath(pathname) {
   if (pathname === '/') return '/';
@@ -56,23 +57,19 @@ function sitemapEntry(path, lastmod) {
   return `<url><loc>${escapeXml(loc)}</loc>${date}</url>`;
 }
 
-export async function buildSitemapXml() {
+export async function buildSitemapXml(countrySnapshot) {
   const entries = PUBLIC_STATIC_PATHS.map(path => sitemapEntry(path));
-  let countries = localDestinations;
+  let countries = countrySnapshot;
 
-  if (mongoose.connection.readyState === 1) {
+  if (!countries && mongoose.connection.readyState === 1) {
     try {
-      const records = await Country.find({ isActive: true })
-        .select('_id countryCode updatedAt')
-        .sort('countryName')
-        .lean();
-      const byCode = new Map(localDestinations.map(country => [country.countryCode, country]));
-      records.forEach(country => byCode.set(country.countryCode, country));
-      countries = [...byCode.values()];
+      countries = await loadActivePublicCountries();
     } catch (error) {
       console.warn(`Sitemap used the bundled public country list (${error.name || 'database error'}).`);
     }
   }
+
+  countries ||= localDestinations;
 
   countries.forEach(country => {
     const id = country._id || country.countryCode;

@@ -9,6 +9,8 @@ services:
     envVars:
       - key: MONGODB_URI
         sync: false
+      - key: MONDEVISA_DEPLOY_HOOK_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: CLIENT_URL
