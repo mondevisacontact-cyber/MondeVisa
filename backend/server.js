@@ -4,6 +4,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import mongoose from 'mongoose';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import connectDB from './config/db.js';
 import routes from './routes/index.js';
 import { notFound, errorHandler } from './middleware/errors.js';
@@ -42,11 +44,17 @@ app.use('/api', (req, res, next) => {
   return res.status(503).json({ message: 'Database is disabled. Set MONGODB_URI to enable this feature.' });
 });
 app.use('/api', routes);
+const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../frontend/dist');
+app.use(express.static(frontendDist));
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) return next();
+  res.sendFile(path.join(frontendDist, 'index.html'), error => error && next(error));
+});
 app.use(notFound);
 app.use(errorHandler);
 
 const port = process.env.PORT || 5002;
-app.listen(port, '127.0.0.1', () => console.log(`MondeVisa API listening on http://127.0.0.1:${port}`));
+app.listen(port, '0.0.0.0', () => console.log(`MondeVisa server listening on port ${port}`));
 
 if (process.env.MONGODB_URI) {
   connectDB().catch(error => console.error(`MongoDB unavailable: ${error.message}`));
