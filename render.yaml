@@ -13,9 +13,13 @@ services:
         generateValue: true
       - key: CLIENT_URL
         value: https://mondevisa.com,https://www.mondevisa.com
-      - key: RESEND_API_KEY
+      - key: TITAN_EMAIL_PASSWORD
         sync: false
-      - key: RESEND_FROM_EMAIL
-        value: 'MondeVisa <info@mondevisa.com>'
+      - key: TITAN_EMAIL_USER
+        value: info@mondevisa.com
+      - key: TITAN_SMTP_HOST
+        value: smtpout.secureserver.net
+      - key: TITAN_SMTP_PORT
+        value: 465
       - key: ADMIN_NOTIFICATION_EMAIL
         value: info@mondevisa.com
