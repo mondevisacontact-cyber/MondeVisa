@@ -1,0 +1,4 @@
+import Enquiry from '../models/Enquiry.js';
+export async function create(req,res){const {fullName,email,phone,currentCountry,destinationCountry,visaType,purpose,travelDate,duration,additionalMessage}=req.body;for(const [k,v] of Object.entries({fullName,email,phone,currentCountry,destinationCountry,visaType,purpose}))if(!String(v||'').trim())return res.status(400).json({message:`${k} is required.`});const item=await Enquiry.create({userId:req.user._id,fullName,email,phone,currentCountry,destinationCountry,visaType,purpose,travelDate:travelDate||undefined,duration,additionalMessage});res.status(201).json({message:'Your enquiry has been submitted.',enquiry:item})}
+export async function mine(req,res){res.json(await Enquiry.find({userId:req.user._id}).sort('-createdAt'))}
+export async function getMine(req,res){const e=await Enquiry.findOne({_id:req.params.id,userId:req.user._id});if(!e)return res.status(404).json({message:'Enquiry not found.'});res.json(e)}
