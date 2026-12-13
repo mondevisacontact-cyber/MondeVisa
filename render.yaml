@@ -13,3 +13,9 @@ services:
         generateValue: true
       - key: CLIENT_URL
         value: https://mondevisa.com,https://www.mondevisa.com
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        value: 'MondeVisa <info@mondevisa.com>'
+      - key: ADMIN_NOTIFICATION_EMAIL
+        value: info@mondevisa.com

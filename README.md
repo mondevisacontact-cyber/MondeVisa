@@ -69,6 +69,13 @@ You can start the frontend and API without configuring Atlas by running `npm run
 
 In MongoDB Atlas, create a project and cluster, add a database user, and authorize the development machine's IP. Copy the Atlas Node.js connection URI into `backend/.env` as `MONGODB_URI=...`; replace its username and password placeholders. If the password contains reserved URL characters, URL-encode it. Do not commit database credentials or JWT secrets. Production deployments should configure a restricted network allowlist, HTTPS, a strong secret, and an exact frontend origin.
 
+## Privacy, terms, and enquiry emails
+
+- Public policy pages are available at `/privacy-policy` and `/terms`; the footer links to both. New account registration requires a checkbox acknowledgement and stores the policy version and acceptance timestamp.
+- Enquiry acknowledgements to customers and new-enquiry alerts to `info@mondevisa.com` use the Resend email API. Set `RESEND_API_KEY` in the Render service's Environment settings. Set `RESEND_FROM_EMAIL` to a sender address on a domain verified in Resend, and set `ADMIN_NOTIFICATION_EMAIL` if alerts should go elsewhere. The defaults are listed in `.env.example` and `render.yaml`.
+- Add the DNS records Resend gives you to GoDaddy to verify the sending domain. Preserve the existing GoDaddy email records; if Resend requires an SPF change, merge its include into the existing SPF record instead of adding a second SPF record.
+- Until the API key and sender domain are configured, enquiries will still be saved, but no notification emails will be sent.
+
 ## Features
 
 - MondeVisa responsive marketing site, custom globe-and-flight mark, favicon, destination discovery and detail pages.
