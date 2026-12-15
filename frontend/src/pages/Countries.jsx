@@ -10,45 +10,37 @@ import { getCountrySeo, getStaticSeo } from '../../../shared/seo.js';
 
 const placeImageCache = new Map();
 const normalizeTitle = title => title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const safeHttpsUrl = value => { try { const url = new URL(value); return url.protocol === 'https:' ? url.href : ''; } catch { return ''; } };
 
 async function getPlaceImages(places, countryName, countryCode, signal, onImages) {
   const cached = placeImageCache.get(countryCode);
   if (cached) return cached;
-  const titles = places.map(place => place.wikiTitle || place.name);
-  const params = new URLSearchParams({
-    action: 'query', titles: titles.join('|'), prop: 'pageimages', redirects: '1',
-    piprop: 'thumbnail', pithumbsize: '900', format: 'json', origin: '*',
-  });
-  const response = await fetch(`https://en.wikipedia.org/w/api.php?${params}`, { signal });
-  if (!response.ok) throw new Error('Place photos could not be loaded');
-  const data = await response.json();
-  const pages = Object.values(data.query?.pages || {});
-  const pagesByTitle = new Map(pages.map(page => [normalizeTitle(page.title), page]));
-  const aliases = new Map();
-  [...(data.query?.normalized || []), ...(data.query?.redirects || [])].forEach(({ from, to }) => {
-    aliases.set(normalizeTitle(from), normalizeTitle(to));
-  });
-  const result = Object.fromEntries(places.map((place, index) => {
-    let title = normalizeTitle(titles[index]);
-    const seen = new Set();
-    while (aliases.has(title) && !seen.has(title)) { seen.add(title); title = aliases.get(title); }
-    return [place.name, pagesByTitle.get(title)?.thumbnail?.source || ''];
-  }));
-  onImages?.({ ...result });
-  placeImageCache.set(countryCode, result);
-
-  // Search only names that did not resolve exactly, so their cards can still get a matching photo.
-  await Promise.all(places.filter(place => !result[place.name]).map(async place => {
+  const result = {};
+  // Commons files carry reuse metadata; never pick a fuzzy Wikipedia thumbnail.
+  await Promise.all(places.map(async place => {
     try {
-      const query = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: `"${place.name}" ${countryName}`, gsrnamespace: '0', gsrlimit: '5', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '900', format: 'json', origin: '*' });
-      const fallbackResponse = await fetch(`https://en.wikipedia.org/w/api.php?${query}`, { signal });
-      if (!fallbackResponse.ok) return;
-      const fallbackData = await fallbackResponse.json();
-      const page = Object.values(fallbackData.query?.pages || {}).find(item => item.thumbnail?.source);
-      if (page) result[place.name] = page.thumbnail.source;
-    } catch { /* Keep the other place photos available if one lookup fails. */ }
+      const query = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: place.name, gsrnamespace: '6', gsrsearchtype: 'title', gsrlimit: '8', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '900', format: 'json', origin: '*' });
+      const response = await fetch(`https://commons.wikimedia.org/w/api.php?${query}`, { signal });
+      if (!response.ok) return;
+      const data = await response.json();
+      const wanted = normalizeTitle(place.name);
+      const page = Object.values(data.query?.pages || {}).find(candidate => {
+        const filename = normalizeTitle(candidate.title.replace(/^File:/i, ''));
+        return filename.includes(wanted);
+      });
+      const info = page?.imageinfo?.[0];
+      const meta = info?.extmetadata || {};
+      const artist = (meta.Artist?.value || meta.Credit?.value || '').replace(/<[^>]*>/g, '').trim();
+      const license = meta.LicenseShortName?.value?.trim();
+      const filePage = safeHttpsUrl(info?.descriptionurl || '');
+      const src = safeHttpsUrl(info?.thumburl || '');
+      if (src && artist && license && filePage) result[place.name] = { src, artist, license, filePage, licenseUrl: safeHttpsUrl(meta.LicenseUrl?.value || '') };
+    } catch (error) {
+      if (error.name !== 'AbortError') { /* Keep other attraction images available if one lookup fails. */ }
+    }
   }));
   placeImageCache.set(countryCode, result);
+  onImages?.(result);
   return result;
 }
 
@@ -56,7 +48,7 @@ function PlaceImage({place, countryName, image}) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [image]);
   if (!image || failed) return <div className="place-photo-loading" role="img" aria-label={`Photo unavailable for ${place.name}`}>Photo unavailable</div>;
-  return <img src={image} alt={`${place.name}, ${countryName}`} loading="lazy" decoding="async" onError={() => setFailed(true)}/>;
+  return <><img src={image.src} alt={`${place.name}, ${countryName}`} loading="lazy" decoding="async" onError={() => setFailed(true)}/><span className="place-image-credit">Photo: <a href={image.filePage} target="_blank" rel="noopener noreferrer">{image.artist}</a> · <a href={image.licenseUrl || image.filePage} target="_blank" rel="noopener noreferrer">{image.license}</a></span></>;
 }
 
 export function Countries({ initialCountries }) {
@@ -162,7 +154,7 @@ export function CountryDetail({ initialCountry, initialCountries }) {
     <section className="detail-places">
       <div className="container">
         <div className="detail-places-heading"><div className="eyebrow"><span/> PLACES TO ADD TO YOUR LIST</div><h2>Famous in <em>{country.countryName}.</em></h2><p>Landmarks and experiences worth discovering.</p></div>
-        <div className="places-grid">{highlights.map((place, index) => <article className="place-card" key={place.name}><div className="place-card-image"><PlaceImage place={place} countryName={country.countryName} image={placeImages[place.name]}/><span>{String(index + 1).padStart(2, '0')}</span></div><div className="place-card-copy"><small>{country.flag} &nbsp; {place.kind}</small><h3>{place.name}</h3><p>{place.description}</p></div></article>)}</div>
+        <div className="places-grid">{highlights.map((place, index) => <article className="place-card" key={place.name}><div className="place-card-image"><PlaceImage place={place} countryName={country.countryName} image={placeImages[place.name]}/><span>{String(index + 1).padStart(2, '0')}</span></div><div className="place-card-copy"><small>{country.flag} &nbsp; {place.kind}</small><h3>{place.name}</h3><p>{place.description}</p>{place.source && <a className="place-source" href={place.source} target="_blank" rel="noopener noreferrer">Official place information <ArrowUpRight size={13}/></a>}</div></article>)}</div>
       </div>
     </section>
     <section className="container detail-body"><div className="detail-main"><div className="eyebrow"><span/> A PLACE TO BEGIN</div><h2>Get to know <em>{country.countryName}.</em></h2><p>Explore the destination highlights below, then check country-specific visa information with the official immigration or consular authority before you make an application.</p><div className="detail-disclaimer"><ShieldCheck/><p>MondeVisa does not guarantee visa approval or influence the outcome. The final decision to issue or refuse a visa rests solely with the relevant embassy, consulate, or immigration authority.</p></div></div>

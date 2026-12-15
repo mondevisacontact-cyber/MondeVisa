@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUpRight, ArrowRight, Compass, GraduationCap, BriefcaseBusiness,
   Building2, UsersRound, Check, Globe2, ShieldCheck, FileCheck2,
-  HeartHandshake, Star,
+  HeartHandshake, Plane,
 } from 'lucide-react';
 import Seo from '../components/Seo';
 import { getStaticSeo } from '../../../shared/seo.js';
@@ -27,6 +27,8 @@ const visaTypes = [
   ['Business Visa', 'Make global connections', Building2],
   ['Family Visa', 'Bring your people closer', UsersRound],
   ['Transit Visa', 'Pass through on your way elsewhere', ArrowRight],
+  ['Airport Transit Visa (ATV)', 'Enquiries about airport transit rules for your itinerary', Plane],
+  ['Border Exit & Re-entry Questions', 'Discuss official entry rules; a border run is a travel practice, not a visa category', ArrowRight],
   ['Exchange Visitor Visa', 'Study, train, or join an exchange', Globe2],
   ['Working Holiday Visa', 'Travel while taking short-term work', Compass],
   ['Dependent Visa', 'Join an eligible family member abroad', UsersRound],
@@ -58,10 +60,11 @@ export default function Home() {
       </div>
       <div className="hero-note"><Globe2 size={18}/> Thoughtful advice. Wherever you’re going.</div><div className="hero-index">01 <span/> 04</div>
     </section>
-    <section className="trust-strip"><div className="container trust-inner"><span>HERE FOR YOUR NEXT CHAPTER</span><b>Personalised, one-to-one guidance</b><b>Clear next steps, every time</b><b>Support from start to submission</b></div></section>
+    <section className="trust-strip"><div className="container trust-inner"><span>HERE FOR YOUR NEXT CHAPTER</span><b>Personalised, one-to-one guidance</b><b>Clear next steps, every time</b><b>Support through your preparation</b></div></section>
     <section className="section" id="services"><div className="container">
-      <div className="section-head"><div><div className="eyebrow"><span/> HOW WE CAN HELP</div><h2>Every journey is <em>different.</em></h2></div><p>Explore common visa pathways. Names, availability, and eligibility vary by destination and individual circumstances.</p></div>
+      <div className="section-head"><div><div className="eyebrow"><span/> HOW WE CAN HELP</div><h2>Every journey is <em>different.</em></h2></div><p>Explore general visa enquiry topics. Names, availability, and eligibility vary by destination and circumstances. A border run is a travel practice, not an official visa category.</p></div>
       <div className="service-grid">{visaTypes.map(([name, description, Icon], index) => <Link to="/signup" className="service-card" key={name}><div className="service-icon"><Icon size={22}/></div><div className="service-no">{String(index + 1).padStart(2, '0')}</div><h3>{name}</h3><p>{description}</p><span className="card-arrow"><ArrowUpRight size={17}/></span></Link>)}</div>
+      <div className="service-scope"><h3>What our guidance includes</h3><p>After you create an account and send an enquiry, MondeVisa can discuss your travel plans, explain general application steps, and help you organise and prepare supporting documents. The exact support depends on your destination and circumstances. You remain responsible for checking the current official rules, reviewing your application, and submitting it to the relevant authority yourself. MondeVisa does not make eligibility decisions or guarantee an outcome.</p></div>
     </div></section>
     <section className="dest-section"><div className="container"><div className="section-head"><div><div className="eyebrow"><span/> THE WORLD, OPEN</div><h2>Where will you <em>go?</em></h2></div><Link className="text-link" to="/countries">Discover all destinations <ArrowRight size={16}/></Link></div>
       <div className="dest-grid">{destinations.map(([name, flag, types], index) => <Link to="/countries" className="dest-card" key={name}><img src={`https://images.unsplash.com/${images[index]}?auto=format&fit=crop&w=800&q=85`} alt={name}/><div className="dest-overlay"/><span className="dest-flag">{flag}</span><div className="dest-meta"><span>{types}</span><h3>{name}</h3></div><span className="dest-arrow"><ArrowUpRight size={17}/></span></Link>)}</div>
@@ -71,7 +74,7 @@ export default function Home() {
         <div className="value-list">{[['Guidance that gets you','Advice shaped around your goals and circumstances.'],['A process you can follow','Clear expectations and practical steps, without the guesswork.'],['Here when things get complex','A responsive human to talk things through with along the way.']].map(([title, description]) => <div className="value-item" key={title}><span><Check size={16}/></span><div><b>{title}</b><small>{description}</small></div></div>)}</div><Link to="/signup" className="btn btn-ink">Meet your guide <ArrowUpRight size={16}/></Link>
       </div></div></section>
     <section className="steps-section"><div className="container"><div className="eyebrow"><span/> A CLEARER WAY FORWARD</div><h2>It starts with a <em>conversation.</em></h2><div className="steps-grid">{[['01','Tell us what you’re planning','Share a little about your destination and what you hope to do there.'],['02','Get clarity on your options','We’ll listen, learn about your situation, and talk through relevant pathways.'],['03','Prepare with a partner','Get practical guidance and support as you work through your next steps.']].map(([number, title, description]) => <div className="step-card" key={number}><span>{number}</span><h3>{title}</h3><p>{description}</p><i/></div>)}</div></div></section>
-    <section className="quote-section"><div className="container quote-inner"><div><div className="eyebrow eyebrow-light"><span/> A NOTE ON OUR WORK</div><h2>Good guidance makes<br/>the <em>journey lighter.</em></h2></div><div className="quote-copy"><div className="quote-stars"><Star/><Star/><Star/><Star/><Star/></div><p>“You bring the dream. We’ll bring the care, the clarity, and a plan for what comes next.”</p><span>THE MONDEVISA PROMISE</span></div></div><div className="quote-orbit"/></section>
+    <section className="quote-section"><div className="container quote-inner"><div><div className="eyebrow eyebrow-light"><span/> A NOTE ON OUR WORK</div><h2>Good guidance makes<br/>the <em>journey lighter.</em></h2></div><div className="quote-copy"><p>“You bring the dream. We’ll bring the care, the clarity, and a plan for what comes next.”</p><span>MONDEVISA BRAND STATEMENT</span></div></div><div className="quote-orbit"/></section>
     <section className="cta-section"><div className="container cta-inner"><div><div className="eyebrow"><span/> YOUR NEXT CHAPTER STARTS HERE</div><h2>Let’s talk about <em>where next.</em></h2><p>A good journey begins with a simple conversation.</p></div><Link to="/signup" className="btn btn-ink">Start your enquiry <ArrowUpRight size={16}/></Link></div></section>
   </>;
 }
